@@ -1,0 +1,18 @@
+{
+  "name": "codex-executor",
+  "displayName": "Codex Executor (GPT-6.2 Sol Ultra)",
+  "version": "1.2.1",
+  "description": "Use Antigravity as Architect & Final Reviewer while delegating scoped code edits, tests, and a mandatory independent read-only self-review to local Codex CLI (gpt-6.2-sol, effort=ultra, service_tier=ultrafast by default) with anti-over-defense guardrails. Active by default across all sessions unless toggled off.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Ss1024sS",
+    "url": "https://github.com/Ss1024sS"
+  },
+  "homepage": "https://github.com/Ss1024sS/agy-codex-executor",
+  "repository": "https://github.com/Ss1024sS/agy-codex-executor",
+  "suggestedPrompts": [
+    "Design the minimal fix plan, delegate implementation and tests to Codex (gpt-6.2-sol ultra), then review the git diff",
+    "Use Codex executor to refactor this module cleanly without over-engineering and run targeted tests",
+    "Audit this feature branch with Codex in read-only mode before we deploy"
+  ]
+}
