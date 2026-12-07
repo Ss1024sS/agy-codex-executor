@@ -2,21 +2,22 @@
 name: codex-executor
 description: >-
   Delegate scoped code implementation, refactoring, bug fixes, and unit test
-  execution to local Codex CLI (default gpt-6.2-sol with effort=ultra) while
-  Antigravity acts as Architect and Final Reviewer. Use whenever the
-  codex-executor plugin is enabled for medium-to-large multi-file edits,
-  complex bugfixes, or independent read-only code audits.
+  execution to local Codex CLI (auto-uses your Codex default model/tier or
+  optional .env.local overrides) while Antigravity acts as Architect and Final
+  Reviewer. Use whenever the codex-executor plugin is enabled for medium-to-large
+  multi-file edits, complex bugfixes, or independent read-only code audits.
 ---
 
-# Codex Executor Workflow (`Architect → Executor → Codex Self-Review → Antigravity Review & Land`)
+# Codex Executor Workflow (Architect, Executor, Codex Self-Review, Antigravity Review & Land)
 
-This skill standardizes how Antigravity delegates scoped execution **and mandatory independent self-review** to local `codex-cli` (`gpt-6.2-sol`, `effort=ultra`) by default across all sessions (unless the user explicitly says to stop), while Antigravity retains full control over architecture, minimalism, safety, and deployment.
+This skill standardizes how Antigravity delegates scoped execution **and mandatory independent self-review** to local `codex-cli` by default across all sessions (unless the user explicitly says to stop), while Antigravity retains full control over architecture, minimalism, safety, and deployment.
 
 ## Default Runtime
 
 - Helper script: [run-codex.sh](./scripts/run-codex.sh)
-- Defaults: `CODEX_MODEL=gpt-6.2-sol`, `CODEX_EFFORT=ultra`, `CODEX_SERVICE_TIER=ultrafast`, `CODEX_SANDBOX=workspace-write`
-- Override per run via flags (`--model`, `--effort`, `--service-tier`, `--read-only`) or env vars (`CODEX_MODEL`, `CODEX_EFFORT`, `CODEX_SERVICE_TIER`). Supported speed tiers for `gpt-6.2-sol`: `ultrafast` (default, maximum speed), `fast`, `standard`, `flex`.
+- **Out-of-the-box adaptive defaults**: When no overrides are configured, `run-codex.sh` automatically inherits the user's own local Codex CLI defaults (`~/.codex/config.toml` and account default model/effort/speed tier), keeping only the safety flags (`approval_policy="never"`, `-s workspace-write|read-only`, `--ephemeral`).
+- **Optional persistent local overrides**: Users who want to pin a specific model/effort/tier (for example `CODEX_MODEL=gpt-6.2-sol`, `CODEX_EFFORT=ultra`, `CODEX_SERVICE_TIER=ultrafast`, `CODEX_IGNORE_USER_CONFIG=1`) can put them in the gitignored `.env.local` file in the plugin root (see `.env.local.example`).
+- **Per-run overrides**: Pass flags (`--model`, `--effort`, `--service-tier`, `--read-only`, `--ignore-user-config`) or env vars (`CODEX_MODEL`, `CODEX_EFFORT`, `CODEX_SERVICE_TIER`) only when explicitly needed.
 
 ## Step 1: Architect (Antigravity)
 
@@ -52,7 +53,7 @@ Before invoking Codex:
 
 ## Step 2: Execute via Codex CLI
 
-Pipe the brief into [run-codex.sh](./scripts/run-codex.sh) via stdin (use `NotificationTimeoutSeconds: 300` on `run_command` for `ultra` tasks):
+Pipe the brief into [run-codex.sh](./scripts/run-codex.sh) via stdin (use `NotificationTimeoutSeconds: 300` on `run_command` for deep tasks):
 
 ```bash
 ~/.gemini/config/plugins/codex-executor/skills/codex-executor/scripts/run-codex.sh \
@@ -64,7 +65,7 @@ EOF
 
 Useful modes:
 - **Read-only audit / self-review**: add `--read-only` (switches sandbox to `read-only`).
-- **Faster lighter pass**: add `--effort high` (or `--model gpt-6.2-astra`).
+- **Pre-flight check (binary + login + resolved command)**: run `run-codex.sh --check`.
 - **Verify command without running**: add `--dry-run`.
 
 ## Step 3: Mandatory Independent Codex Self-Review (`--read-only`)
@@ -111,7 +112,7 @@ After Codex execution **and** self-review complete, **never trust blindly**:
 
 ## Failure / Quota Fallback
 
-- If `run-codex.sh` exits non-zero due to quota exhaustion, rate limits, or auth failure:
+- If `run-codex.sh` exits non-zero due to quota exhaustion, unsupported model/tier, rate limits, or auth failure:
   1. Do NOT loop-retry.
   2. Inform the user briefly and complete the task directly with Antigravity's own tools.
-  3. Remind the user they can toggle `[codex-executor](customization://codex-executor)` off until Codex quota recovers.
+  3. Remind the user they can adjust `.env.local` (or remove overrides to inherit Codex defaults) or toggle `[codex-executor](customization://codex-executor)` off until Codex quota recovers.
