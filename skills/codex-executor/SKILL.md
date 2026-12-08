@@ -5,7 +5,8 @@ description: >-
   code implementation, refactoring, bug fixes, unit test execution, and
   mandatory independent read-only code self-reviews to local Codex CLI
   (auto-uses your Codex default model/tier or optional .env.local overrides)
-  while Antigravity acts as Architect and Final Reviewer. Use whenever the
+  while the Antigravity host model (Gemini or Claude, e.g. Claude Opus 5.5)
+  acts as Architect and Final Reviewer. Use whenever the
   codex-executor plugin is enabled for non-trivial plans, medium-to-large
   multi-file edits, complex bugfixes, or independent read-only code audits.
 ---
@@ -13,6 +14,12 @@ description: >-
 # Codex Executor Workflow (Architect, Plan Review, Executor, Code Self-Review, Antigravity Review & Land)
 
 This skill standardizes how Antigravity pairs with local `codex-cli` in a **5-step collaboration loop** by default across all sessions (unless the user explicitly says to stop), while Antigravity retains full control over architecture, minimalism, safety, and deployment.
+
+## Host-Model Agnostic Roles (Gemini = Claude)
+
+- "Antigravity" in this skill means **the host model the user selected for the session** — Gemini or Claude (e.g. Claude Opus 5.5 / Sonnet); in Orchestrator mode it means the **Planner** model, which keeps ownership of calling Codex and final review. Switching the host model does **not** change the roles: the host model is always Architect + Final Reviewer + Lander; Codex CLI is always Plan Reviewer + Scoped Executor + Code Self-Reviewer.
+- A Claude host must run the same 5 steps and the same `run-codex.sh` commands as a Gemini host. Do not skip `--plan-review` or `--read-only` because the host model is "strong enough", and do not replace the Codex passes with host-model subagents; if Codex is unavailable, follow the Failure / Quota Fallback below.
+- All templates, red lines, `.env.local` overrides, and the quota fallback below apply identically to every host model.
 
 ## Default Runtime
 
