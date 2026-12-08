@@ -1,8 +1,8 @@
 {
   "name": "codex-executor",
   "displayName": "Codex Executor",
-  "version": "1.3.0",
-  "description": "Use Antigravity as Architect & Final Reviewer while delegating scoped code edits, tests, and a mandatory independent read-only self-review to local Codex CLI (auto-uses your Codex default model/tier, or pin overrides in .env.local) with anti-over-defense guardrails. Active by default across all sessions unless toggled off.",
+  "version": "1.4.0",
+  "description": "Use Antigravity as Architect & Final Reviewer while delegating read-only plan anti-hallucination reviews (--plan-review), scoped code edits, tests, and mandatory independent read-only code self-reviews to local Codex CLI (auto-uses your Codex default model/tier, or pin per-role overrides in .env.local) with anti-over-defense guardrails. Active by default across all sessions unless toggled off.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Ss1024sS",
@@ -11,7 +11,7 @@
   "homepage": "https://github.com/Ss1024sS/agy-codex-executor",
   "repository": "https://github.com/Ss1024sS/agy-codex-executor",
   "suggestedPrompts": [
-    "Design the minimal fix plan, delegate implementation and tests to Codex, then review the git diff",
+    "Draft the minimal fix plan, run --plan-review to check for hallucinations and feasibility, then delegate execution and self-review to Codex",
     "Use Codex executor to refactor this module cleanly without over-engineering and run targeted tests",
     "Audit this feature branch with Codex in read-only mode before we deploy"
   ]

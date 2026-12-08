@@ -1,6 +1,6 @@
 # Codex Executor (`agy-codex-executor`)
 
-一个面向 **Google Antigravity** 的轻量协作提速插件：让 **Antigravity 专注做架构设计、边界把关与最终部署**，把中大型多文件改代码、重构、循环修单测与**独立的只读代码自审（`--read-only`）**自动交给本地 **Codex CLI** 执行，减少主会话串行工具等待，同时保持主上下文清爽。
+一个面向 **Google Antigravity** 的轻量协作提速插件：让 **Antigravity 专注做架构设计、边界把关与最终部署**，把**方案阶段的只读防幻觉/可行性/数据准确性评审（`--plan-review`）**、中大型多文件改代码、重构、循环修单测与**独立的只读代码自审（`--read-only`）**自动交给本地 **Codex CLI** 执行，减少主会话串行工具等待，同时保持主上下文清爽。
 
 ## 最懒安装方式：直接把这段话发给你的 Antigravity
 
@@ -47,16 +47,17 @@ git -C ~/.gemini/config/plugins/codex-executor pull
   ```bash
   cp ~/.gemini/config/plugins/codex-executor/.env.local.example ~/.gemini/config/plugins/codex-executor/.env.local
   ```
-  然后按需取消注释或修改里面的 `CODEX_MODEL`、`CODEX_EFFORT`、`CODEX_SERVICE_TIER`、`CODEX_IGNORE_USER_CONFIG`。
+  然后按需取消注释或修改里面的 `CODEX_MODEL`、`CODEX_EFFORT`、`CODEX_SERVICE_TIER`、`CODEX_IGNORE_USER_CONFIG`；如需为方案评审（`--plan-review`）单独指定模型与思考等级（如 `CODEX_PLAN_REVIEW_MODEL=gpt-6.2-astra`、`CODEX_PLAN_REVIEW_EFFORT=medium`），一并写入 `.env.local` 即可，留空则自动沿用执行模型或本机 Codex 默认配置。
 
 ## 协作流程与安全红线
 
-启用插件后，Antigravity 会在所有会话中按以下四步自动协作（在插件管理页可随时一键开关，即时生效）：
+启用插件后，Antigravity 会在所有会话中按以下五步自动协作（在插件管理页可随时一键开关，即时生效）：
 
-1. **Antigravity（架构师）**：先自行查证代码与需求，写明严格的文件白名单、非目标红线和精确测试命令。
-2. **Codex CLI（受限执行器）**：在 `workspace-write` 沙箱内完成编码、跑完目标单测并自查 `git diff`。
-3. **Codex CLI（强制独立只读自审）**：每次改完代码后自动启动全新 `--read-only` 会话，按 P0/P1 级别审计实际 `git diff`，筛查逻辑漏洞、回归风险与过度防御冗余。
-4. **Antigravity（终审与交付）**：过滤过度防御建议，确认真实 `git diff` 达标后，由 Antigravity 负责提交、部署和远端推送。
+1. **Antigravity（架构师）**：先自行查证代码与需求，起草方案与严格的文件白名单、非目标红线和精确测试命令。
+2. **Codex CLI（强制方案只读防幻觉评审 `--plan-review`）**：在动代码或向用户提交复杂方案前，自动启动独立 `--plan-review` 只读会话，对照真实源码核查方案是否存在**幻觉、行号/表结构/口径偏差、可行性风险与虚标收益**，吸收有效修订后再进入执行。
+3. **Codex CLI（受限执行器）**：在 `workspace-write` 沙箱内完成编码、跑完目标单测并自查 `git diff`。
+4. **Codex CLI（强制独立代码只读自审 `--read-only`）**：每次改完代码后自动启动全新 `--read-only` 会话，按 P0/P1 级别审计实际 `git diff`，筛查逻辑漏洞、回归风险与过度防御冗余。
+5. **Antigravity（终审与交付）**：过滤过度防御建议，确认真实 `git diff` 达标后，由 Antigravity 负责提交、部署和远端推送。
 
 **硬性边界**：严禁 Codex 接触生产服务器（SSH / 部署）、执行破坏性数据库操作或执行 `git push`；额度耗尽、模型不可用或认证失效时自动提醒并无缝回退到 Antigravity 直接执行。
 

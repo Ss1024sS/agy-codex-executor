@@ -1,30 +1,35 @@
 ---
 name: codex-executor
 description: >-
-  Delegate scoped code implementation, refactoring, bug fixes, and unit test
-  execution to local Codex CLI (auto-uses your Codex default model/tier or
-  optional .env.local overrides) while Antigravity acts as Architect and Final
-  Reviewer. Use whenever the codex-executor plugin is enabled for medium-to-large
+  Delegate read-only plan anti-hallucination reviews (--plan-review), scoped
+  code implementation, refactoring, bug fixes, unit test execution, and
+  mandatory independent read-only code self-reviews to local Codex CLI
+  (auto-uses your Codex default model/tier or optional .env.local overrides)
+  while Antigravity acts as Architect and Final Reviewer. Use whenever the
+  codex-executor plugin is enabled for non-trivial plans, medium-to-large
   multi-file edits, complex bugfixes, or independent read-only code audits.
 ---
 
-# Codex Executor Workflow (Architect, Executor, Codex Self-Review, Antigravity Review & Land)
+# Codex Executor Workflow (Architect, Plan Review, Executor, Code Self-Review, Antigravity Review & Land)
 
-This skill standardizes how Antigravity delegates scoped execution **and mandatory independent self-review** to local `codex-cli` by default across all sessions (unless the user explicitly says to stop), while Antigravity retains full control over architecture, minimalism, safety, and deployment.
+This skill standardizes how Antigravity pairs with local `codex-cli` in a **5-step collaboration loop** by default across all sessions (unless the user explicitly says to stop), while Antigravity retains full control over architecture, minimalism, safety, and deployment.
 
 ## Default Runtime
 
 - Helper script: [run-codex.sh](./scripts/run-codex.sh)
 - **Out-of-the-box adaptive defaults**: When no overrides are configured, `run-codex.sh` automatically inherits the user's own local Codex CLI defaults (`~/.codex/config.toml` and account default model/effort/speed tier), keeping only the safety flags (`approval_policy="never"`, `-s workspace-write|read-only`, `--ephemeral`).
-- **Optional persistent local overrides**: Users who want to pin a specific model/effort/tier (for example `CODEX_MODEL=gpt-6.2-sol`, `CODEX_EFFORT=ultra`, `CODEX_SERVICE_TIER=ultrafast`, `CODEX_IGNORE_USER_CONFIG=1`) can put them in the gitignored `.env.local` file in the plugin root (see `.env.local.example`).
-- **Per-run overrides**: Pass flags (`--model`, `--effort`, `--service-tier`, `--read-only`, `--ignore-user-config`) or env vars (`CODEX_MODEL`, `CODEX_EFFORT`, `CODEX_SERVICE_TIER`) only when explicitly needed.
+- **Optional persistent local overrides**: Users who want to pin specific models/efforts/tiers can put them in the gitignored `.env.local` file in the plugin root (see `.env.local.example`):
+  - Executor & code self-review: `CODEX_MODEL`, `CODEX_EFFORT`, `CODEX_SERVICE_TIER`, `CODEX_IGNORE_USER_CONFIG`.
+  - Plan review (`--plan-review`): `CODEX_PLAN_REVIEW_MODEL`, `CODEX_PLAN_REVIEW_EFFORT`, `CODEX_PLAN_REVIEW_SERVICE_TIER` (for example `CODEX_PLAN_REVIEW_MODEL=gpt-6.2-astra`, `CODEX_PLAN_REVIEW_EFFORT=medium`; leave unset to fall back to `CODEX_MODEL` / `CODEX_EFFORT` or Codex CLI defaults).
+- **Per-run overrides**: Pass flags (`--plan-review`, `--read-only`, `--model`, `--effort`, `--service-tier`, `--ignore-user-config`) or env vars only when explicitly needed.
 
 ## Step 1: Architect (Antigravity)
 
 Before invoking Codex:
-1. Inspect the relevant files and live facts yourself so the brief is grounded (never delegate blind guesswork).
+1. Inspect the relevant files and live facts yourself so the plan/brief is grounded (never delegate blind guesswork).
 2. Confirm the working directory (`--cd`) — prefer an isolated git branch or git worktree with a clean `git status` so Codex's diff is easy to audit and revert.
-3. Draft a concise, bounded **Execution Brief** covering all 5 sections below:
+3. For any non-trivial design, performance blueprint, schema/migration change, or complex bugfix, write the draft plan first and run **Step 2 (`--plan-review`)** before coding.
+4. Draft a concise, bounded **Execution Brief** covering all 5 sections below:
 
 ```markdown
 ## Task
@@ -51,7 +56,36 @@ Before invoking Codex:
 - Report: modified files, exact test pass/fail counts, and any edge cases discovered.
 ```
 
-## Step 2: Execute via Codex CLI
+## Step 2: Mandatory Independent Plan Review (`--plan-review`)
+
+Whenever a non-trivial plan, architectural proposal, performance blueprint, or complex bugfix strategy is drafted, **ALWAYS run a fresh ephemeral `--plan-review` pass BEFORE modifying code or presenting the final plan for sign-off** (skip only for tiny obvious tweaks without a planning stage, or if the user explicitly asks to skip):
+
+```bash
+~/.gemini/config/plugins/codex-executor/skills/codex-executor/scripts/run-codex.sh \
+  --plan-review \
+  --cd "/abs/path/to/repo-or-worktree" \
+  --out "/tmp/codex-plan-review.md" <<'EOF'
+## Task
+Perform an independent, adversarial read-only audit of the draft plan below against the actual source code, schemas, tests, and receipts in this workspace. Do NOT edit any files.
+
+## Draft Plan
+<Paste draft plan or absolute path to plan artifact>
+
+## Audit Focus (Report Concrete Evidence Only)
+1. **Hallucination & Fact Check**: Verify every cited `file:line`, DB column/index type, API route/parameter, caller path, and historical receipt against actual code. Flag every mismatch or unverified claim.
+2. **Feasibility & Hidden Risks**: Identify edge cases, business invariants, concurrency/transaction boundaries, backwards-compatibility breaks, or silent behavioral changes missed by the plan.
+3. **Data & Gain Calibration**: Check arithmetic, baselines, and Amdahl's Law ceilings (`Smax = T / (T - t)`). Reject uncalibrated multipliers or apples-to-oranges comparisons.
+4. **Minimal Verifiable Slices**: Recommend the smallest independently verifiable steps and concrete equivalence/acceptance criteria.
+
+## Output Format (STRICT)
+- Verdict: `PASS` or `REVISE`.
+- Structured tables/lists for: (1) Hallucinations & Factual Deviations (`file:line`), (2) Feasibility & Hidden Risks, (3) Calibrated Metrics/Multipliers, (4) Concrete Revisions Required.
+EOF
+```
+
+- Revise the plan with every valid correction from `/tmp/codex-plan-review.md` before presenting it to the user or proceeding to Step 3.
+
+## Step 3: Execute via Codex CLI
 
 Pipe the brief into [run-codex.sh](./scripts/run-codex.sh) via stdin (use `NotificationTimeoutSeconds: 300` on `run_command` for deep tasks):
 
@@ -64,13 +98,14 @@ EOF
 ```
 
 Useful modes:
-- **Read-only audit / self-review**: add `--read-only` (switches sandbox to `read-only`).
-- **Pre-flight check (binary + login + resolved command)**: run `run-codex.sh --check`.
+- **Plan anti-hallucination review**: add `--plan-review` (strictly `read-only` sandbox + uses `CODEX_PLAN_REVIEW_*` overrides from `.env.local` if set).
+- **Read-only code audit / self-review**: add `--read-only` (switches sandbox to `read-only`).
+- **Pre-flight check (binary + login + resolved exec & plan-review commands)**: run `run-codex.sh --check`.
 - **Verify command without running**: add `--dry-run`.
 
-## Step 3: Mandatory Independent Codex Self-Review (`--read-only`)
+## Step 4: Mandatory Independent Codex Code Self-Review (`--read-only`)
 
-After Step 2 finishes, **ALWAYS run a fresh ephemeral `--read-only` Codex self-review pass** (default ON in all sessions unless the user says stop) so an unbiased reviewer inspects the actual working-tree diff before Antigravity commits or deploys:
+After Step 3 finishes, **ALWAYS run a fresh ephemeral `--read-only` Codex self-review pass** (default ON in all sessions unless the user says stop) so an unbiased reviewer inspects the actual working-tree diff before Antigravity commits or deploys:
 
 ```bash
 ~/.gemini/config/plugins/codex-executor/skills/codex-executor/scripts/run-codex.sh \
@@ -97,7 +132,7 @@ EOF
 - If self-review reports real `P0`/`P1` findings that pass Antigravity's anti-over-defense filter: run **at most 1 targeted fix pass** in `workspace-write` (or apply tiny 1–2 line fixes directly) and re-run the targeted verification suite.
 - Reject any speculative or over-defensive nitpicks from self-review.
 
-## Step 4: Final Review & Land (Antigravity)
+## Step 5: Final Review & Land (Antigravity)
 
 After Codex execution **and** self-review complete, **never trust blindly**:
 1. Read `/tmp/codex-last-message.md` and `/tmp/codex-self-review.md`, and run `git status --short` + `git diff --stat` + full `git diff` in the target repo.
