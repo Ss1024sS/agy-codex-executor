@@ -153,43 +153,54 @@ export function buildHookOutput({ currentVersion, latestVersion, repo = DEFAULT_
 export async function fetchLatestRelease(repo, fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== "function") return null;
   const headers = {
-    Accept: "application/vnd.github+json",
     "User-Agent": "agy-codex-executor-update-check"
   };
 
-  async function requestJson(url) {
+  async function requestWithTimeout(url, options) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const res = await fetchImpl(url, { headers, signal: controller.signal });
-      if (!res.ok) return { status: res.status, json: null };
-      return { status: res.status, json: await res.json() };
+      return await fetchImpl(url, { ...options, headers, signal: controller.signal });
     } catch {
-      return { status: 0, json: null };
+      return null;
     } finally {
       clearTimeout(timer);
     }
   }
 
-  // Prefer GitHub Releases (/releases/latest); fall back to tags ONLY on 404 (not on 403/429 rate-limit).
-  const rel = await requestJson(`https://api.github.com/repos/${repo}/releases/latest`);
-  if (rel.json && typeof rel.json.tag_name === "string") {
-    const parsed = parseSemver(rel.json.tag_name);
-    if (parsed) return { latestVersion: `v${parsed.canonical}` };
+  // 1. Primary: GitHub Releases web redirect (zero 60/hr API rate limit; works behind shared VPN/NAT IPs).
+  const headRes = await requestWithTimeout(`https://github.com/${repo}/releases/latest`, {
+    method: "HEAD",
+    redirect: "manual"
+  });
+  if (headRes && headRes.status >= 300 && headRes.status < 400) {
+    const loc =
+      headRes.headers && typeof headRes.headers.get === "function"
+        ? headRes.headers.get("location")
+        : "";
+    const tagMatch = typeof loc === "string" && loc.match(/\/releases\/tag\/([^/?#]+)$/);
+    if (tagMatch) {
+      const parsed = parseSemver(decodeURIComponent(tagMatch[1]));
+      if (parsed) return { latestVersion: `v${parsed.canonical}` };
+    }
   }
-  if (rel.status !== 404) return null;
 
-  const tags = await requestJson(`https://api.github.com/repos/${repo}/tags?per_page=20`);
-  if (!Array.isArray(tags.json)) return null;
-  let best = null;
-  for (const item of tags.json) {
-    if (!item || typeof item.name !== "string") continue;
-    const parsed = parseSemver(item.name);
-    if (!parsed) continue;
-    const tag = `v${parsed.canonical}`;
-    if (!best || isNewerVersion(tag, best)) best = tag;
+  // 2. Fallback: raw plugin.json on main (also avoids api.github.com anonymous rate limits).
+  const rawRes = await requestWithTimeout(
+    `https://raw.githubusercontent.com/${repo}/main/plugin.json`,
+    { method: "GET" }
+  );
+  if (rawRes && rawRes.ok) {
+    try {
+      const manifest = await rawRes.json();
+      const parsed = manifest && typeof manifest.version === "string" ? parseSemver(manifest.version) : null;
+      if (parsed) return { latestVersion: `v${parsed.canonical}` };
+    } catch {
+      // Ignore malformed JSON.
+    }
   }
-  return best ? { latestVersion: best } : null;
+
+  return null;
 }
 
 export async function refreshCache({ pluginDir, cachePath, fetchImpl, now = Date.now() }) {

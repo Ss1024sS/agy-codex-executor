@@ -61,33 +61,52 @@ test("resolveCachePath stays outside plugin repo even for relative overrides", (
   assert.equal(abs, "/tmp/abs-cache.json");
 });
 
-test("refreshCache falls back to tags only on 404 and respects rate limits", async () => {
+test("refreshCache parses GitHub Releases 302 redirect and falls back to raw plugin.json", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "codex-exec-test-"));
   const cachePath = path.join(tmpDir, "update-check.json");
 
-  let rateLimitCalls = 0;
-  const mockRateLimited = async () => {
-    rateLimitCalls += 1;
-    return { ok: false, status: 403 };
+  let redirectCalls = 0;
+  const mockReleaseRedirect = async (url, opts) => {
+    redirectCalls += 1;
+    assert.equal(opts.method, "HEAD");
+    assert.equal(opts.redirect, "manual");
+    assert.match(url, /github\.com\/Ss1024sS\/agy-codex-executor\/releases\/latest$/);
+    return {
+      status: 302,
+      headers: new Headers({
+        location: "https://github.com/Ss1024sS/agy-codex-executor/releases/tag/v1.8.0"
+      })
+    };
   };
-  await refreshCache({ pluginDir: PLUGIN_ROOT, cachePath, fetchImpl: mockRateLimited, now: 1000 });
-  assert.equal(rateLimitCalls, 1);
+  const res1 = await refreshCache({
+    pluginDir: PLUGIN_ROOT,
+    cachePath,
+    fetchImpl: mockReleaseRedirect,
+    now: 1000
+  });
+  assert.equal(redirectCalls, 1);
+  assert.equal(res1.latestVersion, "v1.8.0");
+  assert.equal(shouldRefresh(res1, 1500, 1000), false);
+  assert.equal(shouldRefresh(res1, 2500, 1000), true);
 
-  let tagFallbackCalls = 0;
-  const mockTagFallback = async (url) => {
-    tagFallbackCalls += 1;
-    if (url.includes("/releases/latest")) return { ok: false, status: 404 };
+  let fallbackCalls = 0;
+  const mockRawFallback = async (url) => {
+    fallbackCalls += 1;
+    if (url.includes("/releases/latest")) return { status: 404, headers: new Headers() };
     return {
       ok: true,
       status: 200,
-      json: async () => [{ name: "notes-tag" }, { name: "v1.8.0" }, { name: "v1.9.0" }]
+      json: async () => ({ version: "1.9.0" })
     };
   };
-  const res = await refreshCache({ pluginDir: PLUGIN_ROOT, cachePath, fetchImpl: mockTagFallback, now: 2000 });
-  assert.equal(tagFallbackCalls, 2);
-  assert.equal(res.latestVersion, "v1.9.0");
-  assert.equal(shouldRefresh(res, 2500, 1000), false);
-  assert.equal(shouldRefresh(res, 3500, 1000), true);
+  const res2 = await refreshCache({
+    pluginDir: PLUGIN_ROOT,
+    cachePath,
+    fetchImpl: mockRawFallback,
+    now: 2000
+  });
+  assert.equal(fallbackCalls, 2);
+  assert.equal(res2.latestVersion, "v1.9.0");
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
