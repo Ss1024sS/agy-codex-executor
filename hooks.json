@@ -1,0 +1,11 @@
+{
+  "codex-executor-update-check": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/check-update.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

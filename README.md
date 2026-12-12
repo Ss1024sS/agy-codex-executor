@@ -26,7 +26,7 @@ git clone https://github.com/Ss1024sS/agy-codex-executor.git ~/.gemini/config/pl
 chmod +x ~/.gemini/config/plugins/codex-executor/skills/codex-executor/scripts/run-codex.sh
 ```
 
-Antigravity 会自动发现并加载插件，无需重启。后续更新只需执行：
+Antigravity 会自动发现并加载插件，无需重启。从 `v1.6.1` 起内置了轻量 `SessionStart` 静默更新提醒钩子（需本机 `PATH` 可用 Node.js 18+；24 小时本地私有缓存、后台异步检查 GitHub Release、零启动卡顿；无 Node 时静默跳过不影响主流程）；当检测到新版本时会在新会话上下文提醒 Antigravity 在回复开头简要提示你一键升级（如需关闭可设置环境变量 `CODEX_EXECUTOR_DISABLE_UPDATE_CHECK=1`）。更新只需执行：
 
 ```bash
 git -C ~/.gemini/config/plugins/codex-executor pull
@@ -87,6 +87,9 @@ git -C ~/.gemini/config/plugins/codex-executor pull
 ```text
 codex-executor/
 ├── plugin.json                                   # 插件元数据与推荐提示词
+├── hooks.json                                    # SessionStart 静默版本检查钩子配置
+├── hooks/check-update.mjs                        # 24h 缓存异步检查 GitHub Release 脚本
+├── test/check-update.test.mjs                    # 更新检查钩子单元测试 (`node --test`)
 ├── README.md                                     # 安装与使用说明（含一键发给 AI 提示词）
 ├── LICENSE                                       # MIT 开源许可
 ├── .env.local.example                            # 可选本机模型与档位固定模板
