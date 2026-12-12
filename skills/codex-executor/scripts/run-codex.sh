@@ -46,6 +46,8 @@ CLI_SERVICE_TIER_SET=0
 SANDBOX="${CODEX_SANDBOX:-workspace-write}"
 EXPLICIT_SANDBOX=""
 PLAN_REVIEW_MODE=0
+PERSISTENT_MODE=0
+SUPA_MODE=0
 IGNORE_USER_CONFIG="${CODEX_IGNORE_USER_CONFIG:-0}"
 WORKDIR="${PWD}"
 OUT_FILE=""
@@ -61,8 +63,12 @@ Usage: run-codex.sh [options] < brief.md
                           uses $CODEX_PLAN_REVIEW_MODEL / $CODEX_PLAN_REVIEW_EFFORT / $CODEX_PLAN_REVIEW_SERVICE_TIER
                           from env or .env.local when set, otherwise falls back to executor/default Codex settings)
   --model <slug>          Override Codex model (default: inherit user's Codex CLI config, or $CODEX_MODEL / .env.local)
-  --effort <level>        Override reasoning effort: low|medium|high|xhigh|max|ultra (default: inherit, or $CODEX_EFFORT)
-  --service-tier <tier>   Override speed tier: ultrafast|fast|standard|flex (default: inherit, or $CODEX_SERVICE_TIER)
+  --effort <level>        Override reasoning effort: low|medium|high|xhigh|max|ultra|persistent (default: inherit, or $CODEX_EFFORT)
+  --supa                  On-demand Supa Work Mode (strongest tier, standard speed / fast OFF):
+                            • with --plan-review or --read-only: gpt-6.3-astra + effort=high
+                            • for execution (default):           gpt-6.3-astra + effort=persistent
+  --persistent            On-demand long-running mode: switches to gpt-6.3-astra + effort=persistent + standard speed (fast OFF) unless overridden
+  --service-tier <tier>   Override speed tier: fast|standard|flex|ultrafast (default: inherit, or $CODEX_SERVICE_TIER; gpt-6.3-astra uses fast/standard)
   --ignore-user-config    Pass --ignore-user-config to codex exec (or CODEX_IGNORE_USER_CONFIG=1)
   --use-user-config       Use ~/.codex/config.toml defaults (default)
   --read-only             Use read-only sandbox instead of workspace-write
@@ -81,6 +87,8 @@ while [ $# -gt 0 ]; do
     --plan-review) PLAN_REVIEW_MODE=1; shift ;;
     --model) CLI_MODEL="$2"; CLI_MODEL_SET=1; shift 2 ;;
     --effort) CLI_EFFORT="$2"; CLI_EFFORT_SET=1; shift 2 ;;
+    --supa) SUPA_MODE=1; shift ;;
+    --persistent) PERSISTENT_MODE=1; shift ;;
     --service-tier) CLI_SERVICE_TIER="$2"; CLI_SERVICE_TIER_SET=1; shift 2 ;;
     --ignore-user-config) IGNORE_USER_CONFIG="1"; shift ;;
     --use-user-config) IGNORE_USER_CONFIG="0"; shift ;;
@@ -107,6 +115,25 @@ if [ "$PLAN_REVIEW_MODE" -eq 1 ]; then
     exit 2
   fi
   SANDBOX="read-only"
+fi
+
+if [ "$SUPA_MODE" -eq 1 ]; then
+  if [ "$CLI_MODEL_SET" -eq 0 ]; then CLI_MODEL="gpt-6.3-astra"; CLI_MODEL_SET=1; fi
+  if [ "$CLI_SERVICE_TIER_SET" -eq 0 ]; then CLI_SERVICE_TIER=""; CLI_SERVICE_TIER_SET=1; fi
+  if [ "$CLI_EFFORT_SET" -eq 0 ]; then
+    if [ "$PLAN_REVIEW_MODE" -eq 1 ] || [ "$SANDBOX" = "read-only" ]; then
+      CLI_EFFORT="high"
+    else
+      CLI_EFFORT="persistent"
+    fi
+    CLI_EFFORT_SET=1
+  fi
+fi
+
+if [ "$PERSISTENT_MODE" -eq 1 ]; then
+  if [ "$CLI_EFFORT_SET" -eq 0 ]; then CLI_EFFORT="persistent"; CLI_EFFORT_SET=1; fi
+  if [ "$CLI_MODEL_SET" -eq 0 ]; then CLI_MODEL="gpt-6.3-astra"; CLI_MODEL_SET=1; fi
+  if [ "$CLI_SERVICE_TIER_SET" -eq 0 ]; then CLI_SERVICE_TIER=""; CLI_SERVICE_TIER_SET=1; fi
 fi
 
 resolve_model() {

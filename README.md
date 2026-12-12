@@ -49,7 +49,19 @@ git -C ~/.gemini/config/plugins/codex-executor pull
   ```bash
   cp ~/.gemini/config/plugins/codex-executor/.env.local.example ~/.gemini/config/plugins/codex-executor/.env.local
   ```
-  然后按需取消注释或修改里面的 `CODEX_MODEL`、`CODEX_EFFORT`、`CODEX_SERVICE_TIER`、`CODEX_IGNORE_USER_CONFIG`；如需为方案评审（`--plan-review`）单独指定模型与思考等级（如 `CODEX_PLAN_REVIEW_MODEL=gpt-6.2-astra`、`CODEX_PLAN_REVIEW_EFFORT=medium`），一并写入 `.env.local` 即可，留空则自动沿用执行模型或本机 Codex 默认配置。
+  然后按需取消注释或修改里面的 `CODEX_MODEL`、`CODEX_EFFORT`、`CODEX_SERVICE_TIER`、`CODEX_IGNORE_USER_CONFIG`；如需为方案评审（`--plan-review`）单独指定模型与思考等级（如 `CODEX_PLAN_REVIEW_MODEL=gpt-6.3-astra`、`CODEX_PLAN_REVIEW_EFFORT=medium`、`CODEX_PLAN_REVIEW_SERVICE_TIER=` 保持标准速度、关闭 `fast`），一并写入 `.env.local` 即可，留空则自动沿用执行模型或本机 Codex 默认配置。
+
+### 4. 按需最强档：`supa` 工作模式（`--supa` / `--persistent`）
+
+日常任务保持轻量高性价比（例如 `.env.local` 中 `gpt-6.2-sol + ultra + ultrafast` 跑执行、`gpt-6.3-astra + medium + 标准速度` 跑方案评审）；仅在遇到最重、最长程的攻坚任务时，对 Antigravity 说一句**「开 supa 工作模式」**（或在命令中显式加 `--supa`），即可按需触发最强模式（全程自动关闭 `fast`，避免双倍消耗额度，需 `codex-cli >= 0.177.1`）：
+
+| 环节 | 触发参数 | 生效模型 / 思考 / 速度 |
+|---|---|---|
+| 方案防幻觉评审 | `--plan-review --supa` | `gpt-6.3-astra` + `high` + 标准速度（关 `fast`） |
+| 重任务长程执行 | `--supa` | `gpt-6.3-astra` + `persistent`（24h 持续模式）+ 标准速度（关 `fast`） |
+| 独立代码只读自审 | `--read-only --supa` | `gpt-6.3-astra` + `high` + 标准速度（关 `fast`） |
+
+也支持单独使用 `--persistent` 直接对单次执行开启 `gpt-6.3-astra + persistent`（同样自动关 `fast`）。日常小改图、小修 bug 切勿默认开启持续模式。
 
 ## 协作流程与安全红线
 

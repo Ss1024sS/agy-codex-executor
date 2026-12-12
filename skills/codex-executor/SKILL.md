@@ -27,8 +27,8 @@ This skill standardizes how Antigravity pairs with local `codex-cli` in a **5-st
 - **Out-of-the-box adaptive defaults**: When no overrides are configured, `run-codex.sh` automatically inherits the user's own local Codex CLI defaults (`~/.codex/config.toml` and account default model/effort/speed tier), keeping only the safety flags (`approval_policy="never"`, `-s workspace-write|read-only`, `--ephemeral`).
 - **Optional persistent local overrides**: Users who want to pin specific models/efforts/tiers can put them in the gitignored `.env.local` file in the plugin root (see `.env.local.example`):
   - Executor & code self-review: `CODEX_MODEL`, `CODEX_EFFORT`, `CODEX_SERVICE_TIER`, `CODEX_IGNORE_USER_CONFIG`.
-  - Plan review (`--plan-review`): `CODEX_PLAN_REVIEW_MODEL`, `CODEX_PLAN_REVIEW_EFFORT`, `CODEX_PLAN_REVIEW_SERVICE_TIER` (for example `CODEX_PLAN_REVIEW_MODEL=gpt-6.2-astra`, `CODEX_PLAN_REVIEW_EFFORT=medium`; leave unset to fall back to `CODEX_MODEL` / `CODEX_EFFORT` or Codex CLI defaults).
-- **Per-run overrides**: Pass flags (`--plan-review`, `--read-only`, `--model`, `--effort`, `--service-tier`, `--ignore-user-config`) or env vars only when explicitly needed.
+  - Plan review (`--plan-review`): `CODEX_PLAN_REVIEW_MODEL`, `CODEX_PLAN_REVIEW_EFFORT`, `CODEX_PLAN_REVIEW_SERVICE_TIER` (for example `CODEX_PLAN_REVIEW_MODEL=gpt-6.3-astra`, `CODEX_PLAN_REVIEW_EFFORT=medium`, `CODEX_PLAN_REVIEW_SERVICE_TIER=` with fast OFF; leave unset to fall back to `CODEX_MODEL` / `CODEX_EFFORT` or Codex CLI defaults).
+- **Per-run overrides**: Pass flags (`--plan-review`, `--read-only`, `--supa`, `--persistent`, `--model`, `--effort`, `--service-tier`, `--ignore-user-config`) or env vars only when explicitly needed. Keep `--supa` / `--persistent` strictly on-demand for heavy long-running tasks (do not set as default, to avoid burning quota on small edits/reviews).
 
 ## Step 1: Architect (Antigravity)
 
@@ -107,6 +107,11 @@ EOF
 Useful modes:
 - **Plan anti-hallucination review**: add `--plan-review` (strictly `read-only` sandbox + uses `CODEX_PLAN_REVIEW_*` overrides from `.env.local` if set).
 - **Read-only code audit / self-review**: add `--read-only` (switches sandbox to `read-only`).
+- **Supa Work Mode (`supa工作模式`, strongest on-demand tier — fast OFF)**:
+  - Plan review: `run-codex.sh --plan-review --supa` → `gpt-6.3-astra` + `high` + standard speed.
+  - Execution: `run-codex.sh --supa` → `gpt-6.3-astra` + `persistent` + standard speed.
+  - Code self-review: `run-codex.sh --read-only --supa` → `gpt-6.3-astra` + `high` + standard speed.
+- **On-demand persistent mode (direct)**: add `--persistent` (switches to `gpt-6.3-astra` + `persistent` with standard speed / fast OFF; avoid on routine small edits or short reviews).
 - **Pre-flight check (binary + login + resolved exec & plan-review commands)**: run `run-codex.sh --check`.
 - **Verify command without running**: add `--dry-run`.
 

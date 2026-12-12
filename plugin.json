@@ -1,8 +1,8 @@
 {
   "name": "codex-executor",
   "displayName": "Codex Executor",
-  "version": "1.5.0",
-  "description": "Use Antigravity (Gemini or Claude host model, identical roles) as Architect & Final Reviewer while delegating read-only plan anti-hallucination reviews (--plan-review), scoped code edits, tests, and mandatory independent read-only code self-reviews to local Codex CLI (auto-uses your Codex default model/tier, or pin per-role overrides in .env.local) with anti-over-defense guardrails. Active by default across all sessions unless toggled off.",
+  "version": "1.6.0",
+  "description": "Use Antigravity (Gemini or Claude host model, identical roles) as Architect & Final Reviewer while delegating read-only plan anti-hallucination reviews (--plan-review), scoped code edits, tests, mandatory read-only code self-reviews, and on-demand Supa Work Mode (--supa: gpt-6.3-astra high review + persistent execution with fast OFF) to local Codex CLI with anti-over-defense guardrails. Active by default across all sessions unless toggled off.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "Ss1024sS",

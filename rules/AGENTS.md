@@ -11,6 +11,14 @@ When this plugin is enabled, **ALWAYS follow this default workflow across all se
   4. **Codex CLI (Mandatory Independent Code Self-Review — `--read-only`)**: After every Codex code-editing run completes, **ALWAYS run a fresh `--read-only` Codex self-review pass** (`run-codex.sh --read-only`) inspecting the actual `git status` and `git diff` for correctness bugs, edge-case regressions, missing callers/tests, whitelist drift, and over-defensive bloat. (Skip only if the user explicitly asks to stop/skip self-review.)
   5. **Antigravity (Final Reviewer & Owner)**: Triage Codex's self-review findings (filter out speculative/over-defensive nitpicks; fix real P0/P1 issues via 1 targeted follow-up pass or direct micro-edit), inspect `git status` and `git diff` yourself, and handle final commit, production deployment, and remote Git sync.
 
+- **On-Demand Supa Work Mode (`supa工作模式` / `--supa`)**:
+  - Default everyday mode stays fast & cost-efficient (per `.env.local`: e.g. `gpt-6.2-sol + ultra + ultrafast` for execution, `gpt-6.3-astra + medium + standard speed` for `--plan-review`).
+  - Only when the user explicitly triggers **`supa工作模式` / `supa模式` / `--supa`** (for the hardest long-running tasks), pass `--supa` to `run-codex.sh` across the workflow:
+    - Step 2 Plan Review (`--plan-review --supa`): **`gpt-6.3-astra` + `high` + standard speed (fast OFF)**
+    - Step 3 Execution (`--supa`): **`gpt-6.3-astra` + `persistent` + standard speed (fast OFF)**
+    - Step 4 Read-Only Self-Review (`--read-only --supa`): **`gpt-6.3-astra` + `high` + standard speed (fast OFF)**
+  - Never enable `supa` / `persistent` by default on routine tasks, and never turn `fast` ON for `gpt-6.3-astra`.
+
 - **Hard Boundaries**:
   - Never allow Codex to touch production servers (SSH/deploy), run destructive DB ops, push to remote Git, or add unrequested guards/state files.
   - **When to delegate**: plan anti-hallucination/feasibility audits, multi-file code changes, refactors, bug fixes with regression tests, or heavy test-fixing loops.
